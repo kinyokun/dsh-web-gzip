@@ -16,7 +16,7 @@ import { gunzipSync } from "node:zlib";
 const plugin = await import("../host.js");
 assert.equal(plugin.name, "dsh-web-gzip");
 assert.deepEqual(plugin.inject, ["webServer"]);
-assert.equal(plugin.version, "2.0.0");
+assert.equal(plugin.version, "2.1.0");
 
 /**
  * mock webServer：结构与 dsh-host-webserver 0.2.x 一致
@@ -35,7 +35,8 @@ function makeWebServer(extra = {}) {
     },
     registerFallback(fallback) {
       if (ws.fallback !== undefined) throw new Error("fallback already registered");
-      ws.fallback = fallback;
+      // DSH 0.3.x 会把裸函数规整成 { handler } 对象。
+      ws.fallback = typeof fallback === "function" ? { handler: fallback } : fallback;
       return () => {
         ws.fallback = undefined;
       };
@@ -97,7 +98,7 @@ async function listen(ws) {
           res,
           await responder.resource(new Request(target, { method: req.method, headers: Object.entries(req.headers) })),
         );
-      else await responder.handler(req, res);
+      else await responder.handler(req, res, { id: "test-peer" });
     } catch (err) {
       if (!res.headersSent) {
         res.writeHead(500);
@@ -178,6 +179,14 @@ test("非 gzip 客户端：响应逐字节一致", async () => {
   assert.equal(res.headers["content-encoding"], undefined);
   assert.equal(res.headers["content-length"], String(BODY.length));
   assert.deepEqual(res.body, Buffer.from(BODY));
+});
+
+test("handler 透传第三个 peer 参数", async () => {
+  const { res } = await serve((req, res, peer) => {
+    res.setHeader("x-peer", peer?.id ?? "none");
+    res.end("ok");
+  });
+  assert.equal(res.headers["x-peer"], "test-peer");
 });
 
 test("handler 直接写 res.statusCode 时保留真实状态码", async () => {
@@ -419,6 +428,37 @@ test("apply 之后 registerFallback({ resource }) 保持对象形态", async () 
   assert.equal(typeof ws.fallback, "object");
   const { port, close } = await listen(ws);
   const res = await rawRequest(port, { path: "/x", headers: gzipHeaders });
+  await close();
+  dispose();
+  assert.equal(res.headers["content-encoding"], "gzip");
+});
+
+test("apply 之后 registerFallback({ handler }) 保持对象形态并保留 auth", async () => {
+  const ws = makeWebServer();
+  const dispose = plugin.apply({ webServer: ws });
+  ws.registerFallback({ handler: (req, res) => res.end(BODY), auth: "anonymous" });
+  assert.equal(ws.fallback.auth, "anonymous");
+  assert.equal(typeof ws.fallback.handler, "function");
+  assert.equal("resource" in ws.fallback, false);
+  const { port, close } = await listen(ws);
+  const res = await rawRequest(port, { path: "/x", headers: gzipHeaders });
+  await close();
+  dispose();
+  assert.equal(res.headers["content-encoding"], "gzip");
+});
+
+test("0.2.x 裸函数 fallback 仍被包装", async () => {
+  const ws = makeWebServer();
+  ws.registerFallback = function (fallback) {
+    if (this.fallback !== undefined) throw new Error("fallback already registered");
+    this.fallback = fallback;
+    return () => { this.fallback = undefined; };
+  };
+  const dispose = plugin.apply({ webServer: ws });
+  ws.registerFallback((req, res) => res.end(BODY));
+  assert.equal(typeof ws.fallback, "function");
+  const { port, close } = await listen(ws);
+  const res = await rawRequest(port, { path: "/legacy", headers: gzipHeaders });
   await close();
   dispose();
   assert.equal(res.headers["content-encoding"], "gzip");

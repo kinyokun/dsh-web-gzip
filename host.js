@@ -6,7 +6,7 @@
  * assistant/chunk 流式增量事件）。公网远程访问时这些裸 JSON 就是「会话记录加载慢」
  * 的主因——文本类内容 gzip 压缩率约 10:1，实测 12.6 MB 的一页历史压缩到 1.06 MB。
  *
- * ── 与 DSH 0.2.x 的兼容（v2.0.0） ────────────────────────────────────
+ * ── 与 DSH 0.2.x / 0.3.x 的兼容（v2.1.0） ─────────────────────────────
  * DSH 0.2.0 起 webServer 的路由模型扩展成两种形态：
  *   - handler 路由：{ kind, path, handler(req, res) }  —— 直接持有 node 响应
  *   - resource 路由：{ kind, path, resource(request, peer) } —— Fetch 语义
@@ -20,6 +20,10 @@
  *
  * 另外 DSH 0.2.0 的 WebServer 自带 compression: gzip 配置（listener 级中间件）。
  * 若宿主已开启，本插件自动让位（不重复编码、不再缓冲），只留一条日志。
+ *
+ * DSH 0.3.0 起 WebServer.registerFallback 会把函数统一规整成 { handler } 对象，
+ * 路由与 fallback 也新增了 auth 策略；本插件按真实形态包装 handler / resource，
+ * 原样保留 auth 等其余字段，并向 handler 透传第三次参数 peer。
  *
  * HTTP 语义：压缩时移除 content-length、添加 content-encoding: gzip 与
  * vary: accept-encoding（合并已有 vary 值）；不带 Accept-Encoding 的客户端
@@ -38,7 +42,7 @@ import { createGzip } from "node:zlib";
 
 export const name = "dsh-web-gzip";
 export const inject = ["webServer"];
-export const version = "2.0.0";
+export const version = "2.1.0";
 
 // ── 可调参数 ─────────────────────────────────────────────────────────
 /** 低于该字节数不压缩（小响应压缩开销大于收益）。 */
@@ -87,11 +91,11 @@ function mergeVary(existing) {
  * @returns {Function} 包装后的 handler
  */
 function wrapHandler(handler) {
-  return async function gzipHandler(req, res) {
+  return async function gzipHandler(req, res, ...args) {
     const acceptsGzip = /\bgzip\b/i.test(String(req.headers["accept-encoding"] ?? ""));
     const wantsSse = /text\/event-stream/i.test(String(req.headers.accept ?? ""));
     if (!acceptsGzip || wantsSse || req.method === "HEAD" || req.headers.range !== undefined) {
-      return await handler(req, res);
+      return await handler(req, res, ...args);
     }
 
     const rawWriteHead = res.writeHead.bind(res);
@@ -195,7 +199,7 @@ function wrapHandler(handler) {
     };
 
     try {
-      return await handler(req, res);
+      return await handler(req, res, ...args);
     } catch (error) {
       // handler 抛错且尚未写出任何响应头时，按未包装行为兜底 400
       if (!res.headersSent) {
@@ -258,6 +262,21 @@ function wrapRouteShape(route) {
 }
 
 /**
+ * 按 fallback 形态包装并保留 auth 等其余字段。
+ * 0.2.x 可存裸函数 / { resource }；0.3.x 会把函数规整成 { handler }。
+ */
+function wrapFallbackShape(fallback) {
+  if (typeof fallback === "function") return wrapHandler(fallback);
+  if ("resource" in fallback && fallback.resource !== undefined) {
+    return { ...fallback, resource: wrapResource(fallback.resource) };
+  }
+  if ("handler" in fallback && fallback.handler !== undefined) {
+    return { ...fallback, handler: wrapHandler(fallback.handler) };
+  }
+  throw new TypeError("dsh-web-gzip: 无法识别的 webServer fallback 形态");
+}
+
+/**
  * 宿主侧入口：包装 webServer 的全部路由与 fallback，并接管注册方法。
  * 返回 disposer，插件卸载时完整还原。
  *
@@ -292,19 +311,13 @@ export function apply(ctx) {
   const hadFallback = ws.fallback !== undefined;
   if (hadFallback) {
     originalFallback = ws.fallback;
-    ws.fallback =
-      typeof originalFallback === "function"
-        ? wrapHandler(originalFallback)
-        : { resource: wrapResource(originalFallback.resource) };
+    ws.fallback = wrapFallbackShape(originalFallback);
   }
 
   const originalRegister = ws.register.bind(ws);
   const originalRegisterFallback = ws.registerFallback.bind(ws);
   ws.register = (route) => originalRegister(wrapRouteShape(route));
-  ws.registerFallback = (fallback) =>
-    originalRegisterFallback(
-      typeof fallback === "function" ? wrapHandler(fallback) : { resource: wrapResource(fallback.resource) },
-    );
+  ws.registerFallback = (fallback) => originalRegisterFallback(wrapFallbackShape(fallback));
 
   return () => {
     ws.register = originalRegister;

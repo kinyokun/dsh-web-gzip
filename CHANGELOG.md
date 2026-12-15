@@ -2,10 +2,12 @@
 
 本仓库版本采用语义化版本（SemVer）。格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
-## [Unreleased]
+## [2.1.0] - 2026-12-15
 
 ### Changed
 
+- 兼容基线升级到 `@deepseek-ai/dsh 0.3.0-rc.2`（2026-12-15）：在 `/tmp/dshchk` 安装该版本后跑 `npm test`，35 项全过（含真实 `WebServer` 集成，未跳过）；保留 0.2.x 路径。
+- 适配 DSH 0.3.x 的 `webServer` 变更：`registerFallback` 会把函数规整成 `{ handler }` 对象，路由与 fallback 新增 `auth`，handler 新增第三个参数 `peer`。现在支持函数式 / `{ handler }` / `{ resource }` fallback，包装时原样保留 `auth` 等字段，并透传 `peer`。
 - 兼容基线升级到 `@deepseek-ai/dsh 0.2.2-rc.5`（2026-11-20）：在 `/tmp/dshchk` 安装该版本后跑 `npm test`，32 项全过（含真实 `WebServer` 集成，未跳过）；无需改动 `host.js`。
 
 ### Fixed

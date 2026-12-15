@@ -47,7 +47,7 @@ if (explicit && root === undefined) {
 }
 const skip = root === undefined ? "未找到 @deepseek-ai/dsh-host-webserver，跳过真实 WebServer 集成" : false;
 
-test("真实 WebServer 0.2.x：handler / resource / {resource} fallback 都压缩", { skip }, async () => {
+test("真实 WebServer：handler / resource / {resource} fallback 都压缩", { skip }, async () => {
   const require = createRequire(root + "/");
   const { Context } = await import(require.resolve("@deepseek-ai/cordis"));
   const { default: WebServer } = await import(require.resolve("@deepseek-ai/dsh-host-webserver"));
@@ -62,8 +62,12 @@ test("真实 WebServer 0.2.x：handler / resource / {resource} fallback 都压�
     "resource" in route
       ? { ...route, resource: wrap.resource(route.resource) }
       : { ...route, handler: wrap.handler(route.handler) };
-  const wrapFallback = (fallback, wrap) =>
-    typeof fallback === "function" ? wrap.handler(fallback) : { resource: wrap.resource(fallback.resource) };
+  const wrapFallback = (fallback, wrap) => {
+    if (typeof fallback === "function") return wrap.handler(fallback);
+    return "resource" in fallback
+      ? { ...fallback, resource: wrap.resource(fallback.resource) }
+      : { ...fallback, handler: wrap.handler(fallback.handler) };
+  };
 
   class NextWebServer extends WebServer {
     register(route) {
@@ -84,12 +88,14 @@ test("真实 WebServer 0.2.x：handler / resource / {resource} fallback 都压�
   const page = "<!doctype html><html><body>" + body + "</body></html>";
 
   ws.registerFallback({
+    auth: "anonymous",
     resource: async () =>
       new Response(page, { headers: { "content-type": "text/html", "content-length": String(Buffer.byteLength(page)) } }),
   });
   ws.register({
     kind: "exact",
     path: "/api/handler",
+    auth: "anonymous",
     handler: (req, res) => {
       res.setHeader("content-type", "application/json");
       res.end(body);
@@ -98,6 +104,7 @@ test("真实 WebServer 0.2.x：handler / resource / {resource} fallback 都压�
   ws.register({
     kind: "exact",
     path: "/api/resource",
+    auth: "anonymous",
     resource: async () =>
       new Response(body, { headers: { "content-type": "application/json", "content-length": String(Buffer.byteLength(body)) } }),
   });
@@ -106,6 +113,7 @@ test("真实 WebServer 0.2.x：handler / resource / {resource} fallback 都压�
   ws.register({
     kind: "exact",
     path: "/late-resource",
+    auth: "anonymous",
     resource: async () => new Response(page, { headers: { "content-type": "text/html" } }),
   });
 

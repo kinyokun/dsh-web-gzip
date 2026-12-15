@@ -3,7 +3,7 @@
 <p align="center">
   <img alt="license" src="https://img.shields.io/github/license/kinyokun/dsh-web-gzip">
   <img alt="version" src="https://img.shields.io/github/package-json/v/kinyokun/dsh-web-gzip">
-  <img alt="DSH" src="https://img.shields.io/badge/DSH-0.2.2--rc.5%20%E5%AE%9E%E6%B5%8B-blue">
+  <img alt="DSH" src="https://img.shields.io/badge/DSH-0.3.0--rc.2%20%E5%AE%9E%E6%B5%8B-blue">
   <img alt="zero deps" src="https://img.shields.io/badge/%E8%BF%90%E8%A1%8C%E6%97%B6%E4%BE%9D%E8%B5%96-0-green">
 </p>
 
@@ -13,7 +13,7 @@ DSH（DeepSeek Harness）宿主插件：给 `dsh web` 的 HTTP 响应加**透明
 
 ## Overview
 
-**解决什么问题**：DSH 的 Web 栈没有任何 HTTP 压缩中间件，而 `session.history` 一页可能携带数 MB 的裸 JSON（内含大量 `assistant/chunk` 流式增量事件）。局域网直连尚可忍受，经公网域名 / 反代 / 隧道访问时，每一页历史都是数 MB 的原样传输——这就是"会话记录加载慢"的主因。文本类内容 gzip 压缩率约 10:1。
+**解决什么问题**：DSH 的 Web 栈默认不开启 HTTP 压缩，而 `session.history` 一页可能携带数 MB 的裸 JSON（内含大量 `assistant/chunk` 流式增量事件）。局域网直连尚可忍受，经公网域名 / 反代 / 隧道访问时，每一页历史都是数 MB 的原样传输——这就是"会话记录加载慢"的主因。文本类内容 gzip 压缩率约 10:1。
 
 **实测效果**（本机真实部署，`session.history` 单页 50 条消息）：
 
@@ -25,7 +25,7 @@ DSH（DeepSeek Harness）宿主插件：给 `dsh web` 的 HTTP 响应加**透明
 
 **适合谁**：通过公网域名 / Cloudflare / 内网穿透 / Tailscale 等远程访问 DSH Web GUI 的用户；`/export` 之外希望"零改动、零配置"提速所有页面（API JSON + 静态资源）的用户。
 
-### DSH 0.2.x 兼容说明（v2.0.0）
+### DSH 0.2.x / 0.3.x 兼容说明（v2.0.0 / v2.1.0）
 
 DSH 0.2.0 起 `webServer` 的路由模型变成两种形态，且 SPA 的 fallback 席位改成 `{ resource }`：
 
@@ -40,7 +40,9 @@ v1.0.x 只认 `handler` 与函数式 fallback，会把 `{ resource }` 当函数�
 - resource 路由：对 `Response` 用 `CompressionStream("gzip")` **流式**压缩，不整体缓冲；只在真实 HTTP 交换（`peer === undefined`）时压缩，`readResource` 的进程内读取返回原始字节；
 - 注册方法与 fallback 保持原形态，disposer 完整还原。
 
-DSH 0.2.0 还给 `webServer` 加了内置压缩（`compression: gzip`）。**如果宿主已开启，本插件自动让位**（不重复编码、不再缓冲）——此时更推荐直接用内置配置，插件仅在老版本或未开启内置压缩的部署里承担压缩。
+DSH 0.2.0 还给 `webServer` 加了内置压缩（`compression: gzip`）。**如果宿主已开启，本插件自动让位**（不重复编码、不再缓冲）——此时更推荐直接用内置配置，插件仅在未开启内置压缩的部署里承担压缩。
+
+DSH 0.3.x（v2.1.0 起）：`registerFallback` 会把函数式 fallback 规整成 `{ handler }` 对象，路由与 fallback 新增 `auth` 策略，handler 还新增第三个参数 `peer`。v2.1.0 同时支持函数式、`{ handler }` 与 `{ resource }` fallback，原样保留 `auth` 等字段，并把 `peer` 透传给 handler。
 
 ## Features
 
@@ -135,11 +137,11 @@ cp host.js package.json "$PROFILE_DIR/dsh-web-gzip/"
 
 | 项目 | 声明 |
 | --- | --- |
-| 支持的 DSH 版本 | **`@deepseek-ai/dsh 0.2.2-rc.5`**（2026-11-20 实测：`npm test` 32 项全过，含真实 `WebServer` 集成 + Desktop `NextWebServer` 子类 + 真实 `dsh web` 静态资源 / index 响应头） |
-| 兼容的旧版本 | 0.1.0-rc.6（v1 行为不变；resource 路由不存在时自动只走 handler 分支） |
-| 已验证环境 | macOS + Node.js 22/26；`dsh web` profile patch 挂载；DSH NEXT 2.0.22（desktop profile）与全局 `dsh web`（web profile） |
-| 最后验证日期 | 2026-11-20 |
-| 已知耦合点 | `webServer` 的 `exact` / `prefixes` / `fallback` 与 `register` / `registerFallback`，以及路由的 handler / resource 形态（见 SECURITY.md）。DSH 升级改动该结构时需同步适配；v1 在 0.2.x 上曾因此让所有请求 400 |
+| 支持的 DSH 版本 | **`@deepseek-ai/dsh 0.3.0-rc.2`**（2026-12-15 实测：`npm test` 35 项全过，含真实 `WebServer` 集成与 Desktop `NextWebServer` 子类包装） |
+| 兼容的旧版本 | 0.2.2-rc.5（保留 handler / resource / 函数式 fallback 分支与 0.2 实测）；0.1.0-rc.6（v1 行为不变） |
+| 已验证环境 | macOS + Node.js 26.10（测试运行）；CI 单元测试覆盖 Node 22/24，真实 WebServer 测试跑 Node 24；`dsh web` profile patch 挂载 |
+| 最后验证日期 | 2026-12-15 |
+| 已知耦合点 | `webServer` 的 `exact` / `prefixes` / `fallback` 与 `register` / `registerFallback`，以及路由的 handler / resource / `{ handler }` fallback 形态（见 SECURITY.md）。DSH 升级改动该结构时需同步适配；v1 在 0.2.x 上曾因此让所有请求 400 |
 
 DSH mainline 变化很快：升级 DSH 后先跑 `node --test test/gzip.test.mjs`，再在 staging 上用 `curl -H 'Accept-Encoding: gzip' -D -` 验证真实响应头。
 
@@ -159,10 +161,10 @@ DSH mainline 变化很快：升级 DSH 后先跑 `node --test test/gzip.test.mjs
 node --test test/gzip.test.mjs     # 或直接运行 test/smoke.sh
 
 # 真实 WebServer 集成（可选）：指到包含 @deepseek-ai/* 的 node_modules
-DSH_NODE_MODULES=/tmp/dsh/node_modules node --test test/live-webserver.test.mjs
+DSH_NODE_MODULES=/tmp/dshchk/node_modules/@deepseek-ai/dsh/node_modules node --test test/live-webserver.test.mjs
 ```
 
-测试套件用 mock `webServer`（DSH 0.2.x 形态）+ 真实 `node:http` 服务器做字节级断言：gzip 往返、压缩率、SSE / zip / 图片 / 小响应 / HEAD / Range / 204 / 304 / 已编码响应透传、`vary` 合并、`content-length` 移除、非 gzip 客户端逐字节一致、handler 抛错 400 兜底、加载后注册路由生效、disposer 完整还原；以及 resource 路由流式压缩、`readResource` 保持原始字节、`{ resource }` fallback、内置 gzip 让位。
+测试套件用 mock `webServer`（DSH 0.3.x 形态）+ 真实 `node:http` 服务器做字节级断言：gzip 往返、压缩率、SSE / zip / 图片 / 小响应 / HEAD / Range / 204 / 304 / 已编码响应透传、`vary` 合并、`content-length` 移除、非 gzip 客户端逐字节一致、peer 透传、handler 抛错 400 兜底、加载后注册路由生效、disposer 完整还原；以及 resource 路由流式压缩、`readResource` 保持原始字节、`{ resource }` / `{ handler }` fallback、`auth` 保留、0.2 函数式 fallback、内置 gzip 让位。
 
 ## FAQ
 
