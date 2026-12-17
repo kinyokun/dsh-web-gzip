@@ -3,7 +3,7 @@
 <p align="center">
   <img alt="license" src="https://img.shields.io/github/license/kinyokun/dsh-web-gzip">
   <img alt="version" src="https://img.shields.io/github/package-json/v/kinyokun/dsh-web-gzip">
-  <img alt="DSH" src="https://img.shields.io/badge/DSH-0.3.0--rc.2%20%E5%AE%9E%E6%B5%8B-blue">
+  <img alt="DSH" src="https://img.shields.io/badge/DSH-0.3.0--rc.3%20%E5%AE%9E%E6%B5%8B-blue">
   <img alt="zero deps" src="https://img.shields.io/badge/%E8%BF%90%E8%A1%8C%E6%97%B6%E4%BE%9D%E8%B5%96-0-green">
 </p>
 
@@ -137,10 +137,10 @@ cp host.js package.json "$PROFILE_DIR/dsh-web-gzip/"
 
 | 项目 | 声明 |
 | --- | --- |
-| 支持的 DSH 版本 | **`@deepseek-ai/dsh 0.3.0-rc.2`**（2026-12-15 实测：`npm test` 35 项全过，含真实 `WebServer` 集成与 Desktop `NextWebServer` 子类包装） |
+| 支持的 DSH 版本 | **`@deepseek-ai/dsh 0.3.0-rc.3`**（2026-12-17 实测：`npm test` 35 项全过，含真实 `WebServer` 集成与 Desktop `NextWebServer` 子类包装） |
 | 兼容的旧版本 | 0.2.2-rc.5（保留 handler / resource / 函数式 fallback 分支与 0.2 实测）；0.1.0-rc.6（v1 行为不变） |
 | 已验证环境 | macOS + Node.js 26.10（测试运行）；CI 单元测试覆盖 Node 22/24，真实 WebServer 测试跑 Node 24；`dsh web` profile patch 挂载 |
-| 最后验证日期 | 2026-12-15 |
+| 最后验证日期 | 2026-12-17 |
 | 已知耦合点 | `webServer` 的 `exact` / `prefixes` / `fallback` 与 `register` / `registerFallback`，以及路由的 handler / resource / `{ handler }` fallback 形态（见 SECURITY.md）。DSH 升级改动该结构时需同步适配；v1 在 0.2.x 上曾因此让所有请求 400 |
 
 DSH mainline 变化很快：升级 DSH 后先跑 `node --test test/gzip.test.mjs`，再在 staging 上用 `curl -H 'Accept-Encoding: gzip' -D -` 验证真实响应头。
