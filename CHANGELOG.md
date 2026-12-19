@@ -6,6 +6,7 @@
 
 ### Changed
 
+- 兼容基线升级到 `@deepseek-ai/dsh 0.3.0-rc.4`（2026-12-19）：在 `/tmp/dshchk` 安装该版本后跑 `npm test`，35 项全过（含真实 `WebServer` 集成，未跳过）；无需改动 `host.js`。
 - 兼容基线升级到 `@deepseek-ai/dsh 0.3.0-rc.3`（2026-12-17）：在 `/tmp/dshchk` 安装该版本后跑 `npm test`，35 项全过（含真实 `WebServer` 集成，未跳过）；无需改动 `host.js`。
 
 ## [2.1.0] - 2026-12-15
