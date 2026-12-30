@@ -1,5 +1,5 @@
 {
-  "testedVersion": "0.4.0-rc.1",
-  "testedAt": "2026-12-28",
+  "testedVersion": "0.4.0-rc.2",
+  "testedAt": "2026-12-30",
   "notes": "兼容基线。GitHub Actions 每日对比 npm dist-tags.latest；DSH 巡检任务据此决定是否适配并更新本文件。"
 }
